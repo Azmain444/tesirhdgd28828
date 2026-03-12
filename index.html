@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>Amar Freelancer · Admin Suite</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz@14..32&family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', 'Poppins', sans-serif; background: #0f172a; color: #e2e8f0; }
+        .admin-card { background: #1e293b; border: 1px solid #334155; border-radius: 20px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5); }
+        .sidebar-link { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-radius: 14px; transition: 0.2s; color: #94a3b8; cursor: pointer; }
+        .sidebar-link:hover { background: #334155; color: white; }
+        .sidebar-link.active { background: #2563eb; color: white; box-shadow: 0 8px 16px -4px #2563eb40; }
+        .stat-card { background: #1e293b; border: 1px solid #334155; border-radius: 24px; padding: 20px; box-shadow: 0 4px 6px -2px #00000040; }
+        .table-header { background: #334155; color: #cbd5e1; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+        .table-row { border-bottom: 1px solid #334155; transition: 0.1s; }
+        .table-row:hover { background: #262f3f; }
+        .badge-pending { background: #b45309; color: #ffedd5; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+        .badge-approved { background: #059669; color: #d1fae5; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+        .badge-rejected { background: #b91c1c; color: #fee2e2; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+        .badge-active { background: #059669; color: #d1fae5; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+        .badge-inactive { background: #6b7280; color: #f3f4f6; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+        .input-dark { background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 10px 14px; color: white; width: 100%; outline: none; }
+        .input-dark:focus { border-color: #3b82f6; ring: 2px solid #3b82f660; }
+        .btn-primary { background: #2563eb; padding: 10px 20px; border-radius: 40px; font-weight: 600; font-size: 0.9rem; transition: 0.2s; cursor: pointer; border: none; color: white; }
+        .btn-primary:hover { background: #1d4ed8; transform: scale(0.98); }
+        .btn-success { background: #059669; padding: 8px 16px; border-radius: 20px; font-weight: 600; cursor: pointer; border: none; color: white; }
+        .btn-danger { background: #b91c1c; padding: 8px 16px; border-radius: 20px; font-weight: 600; cursor: pointer; border: none; color: white; }
+        .btn-warning { background: #b45309; padding: 8px 16px; border-radius: 20px; font-weight: 600; cursor: pointer; border: none; color: white; }
+        .btn-info { background: #0891b2; padding: 8px 16px; border-radius: 20px; font-weight: 600; cursor: pointer; border: none; color: white; }
+        .modal-content { background: #1e293b; border: 1px solid #475569; border-radius: 28px; max-width: 600px; width: 90%; padding: 24px; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 10px; }
+        .hidden { display: none; }
+        
+        #sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 16rem;
+            height: 100vh;
+            background: #0b1622;
+            border-right: 1px solid #334155;
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+            z-index: 100;
+            overflow-y: auto;
+            padding: 1.25rem;
+        }
+        #sidebar.open { transform: translateX(0); }
+        #main-content { margin-left: 0; width: 100%; transition: margin-left 0.3s ease; }
+        #sidebar-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 90; display: none; }
+        #sidebar-overlay.active { display: block; }
+        
+        .status-toggle {
+            display: inline-flex;
+            border-radius: 30px;
+            overflow: hidden;
+            border: 1px solid #334155;
+        }
+        .status-toggle button {
+            padding: 6px 16px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            transition: 0.2s;
+            cursor: pointer;
+            border: none;
+            background: #1e293b;
+            color: #94a3b8;
+        }
+        .status-toggle .active-option { background: #059669; color: white; }
+        .status-toggle .inactive-option { background: #6b7280; color: white; }
+        .status-toggle .pending-option { background: #b45309; color: white; }
+        
+        .filter-btn {
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            border: none;
+        }
+        .filter-btn.all { background: #334155; color: white; }
+        .filter-btn.pending { background: #b45309; color: white; }
+        .filter-btn.active-users { background: #059669; color: white; }
+        .filter-btn.inactive { background: #6b7280; color: white; }
+        .filter-btn.active { outline: 2px solid #2563eb; outline-offset: 2px; }
+        
+        .request-card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+        
+        .search-box {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 40px;
+            padding: 12px 20px;
+            color: white;
+            width: 100%;
+            outline: none;
+            font-size: 0.95rem;
+            transition: 0.2s;
+        }
+        .search-box:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+        }
+        .search-box::placeholder {
+            color: #64748b;
+        }
+        
+        .task-card {
+            background: linear-gradient(145deg, #1e293b, #0f172a);
+            border: 1px solid #334155;
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        
+        .tab-button {
+            padding: 10px 20px;
+            font-weight: 600;
+            border-radius: 40px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .tab-button.active {
+            background: #2563eb;
+            color: white;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+<!-- LOADER -->
+<div id="loader" class="fixed inset-0 bg-slate-900 z-[200] flex flex-col items-center justify-center">
+    <h1 class="text-4xl font-bold text-white tracking-tight">Amar <span class="text-blue-500">Freelancer</span> <span class="text-sm bg-blue-600 px-3 py-1 rounded-full ml-2">Admin</span></h1>
+    <div class="w-40 h-1 bg-slate-700 rounded-full mt-4 overflow-hidden"><div class="h-full bg-blue-500 w-1/2 animate-pulse"></div></div>
+</div>
+
+<!-- ADMIN CODE SCREEN -->
+<div id="code-screen" class="fixed inset-0 bg-slate-900 z-150 flex items-center justify-center p-5">
+    <div class="admin-card w-full max-w-md p-8">
+        <h2 class="text-3xl font-bold text-white mb-2 text-center">Admin access</h2>
+        <p class="text-slate-400 text-sm text-center mb-8">enter master code</p>
+        <div class="space-y-4">
+            <input type="password" id="admin-code" placeholder="Access code" class="input-dark">
+            <button onclick="checkAdminCode()" class="btn-primary w-full py-3 text-lg">ENTER</button>
+        </div>
+        <p class="text-xs text-slate-500 text-center mt-6">default: Prince420</p>
+    </div>
+</div>
+
+<!-- MAIN ADMIN APP -->
+<div id="admin-main" class="hidden min-h-screen relative">
+    <div id="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+    <aside id="sidebar">
+        <div class="flex items-center gap-3 mb-10 mt-2">
+            <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold text-xl">AF</div>
+            <div><h2 class="font-bold text-white text-lg">Amar Freelancer</h2><p class="text-xs text-slate-400">admin suite</p></div>
+        </div>
+        <nav class="space-y-1">
+            <div onclick="loadPage('dashboard')" class="sidebar-link active" id="nav-dashboard"><i class="fas fa-tachometer-alt w-5"></i> Dashboard</div>
+            <div onclick="loadPage('users')" class="sidebar-link" id="nav-users"><i class="fas fa-users w-5"></i> Users</div>
+            <div onclick="loadPage('tasks')" class="sidebar-link" id="nav-tasks"><i class="fas fa-tasks w-5"></i> Tasks</div>
+            <div onclick="loadPage('submissions')" class="sidebar-link" id="nav-submissions"><i class="fas fa-clipboard-list w-5"></i> Submissions</div>
+            <!-- NEW: Received Accounts Option -->
+            <div onclick="loadPage('accounts')" class="sidebar-link" id="nav-accounts"><i class="fas fa-envelope w-5"></i> Received Accounts</div>
+            <div onclick="loadPage('withdrawals')" class="sidebar-link" id="nav-withdrawals"><i class="fas fa-money-bill-wave w-5"></i> Withdrawals</div>
+            <div onclick="loadPage('deposits')" class="sidebar-link" id="nav-deposits"><i class="fas fa-credit-card w-5"></i> Deposits</div>
+            <div onclick="loadPage('giftcodes')" class="sidebar-link" id="nav-giftcodes"><i class="fas fa-ticket-alt w-5"></i> Gift codes</div>
+            <div onclick="loadPage('settings')" class="sidebar-link" id="nav-settings"><i class="fas fa-cog w-5"></i> Settings</div>
+            <div onclick="adminLogout()" class="sidebar-link text-red-400 hover:bg-red-950/30"><i class="fas fa-sign-out-alt w-5"></i> Logout</div>
+        </nav>
+    </aside>
+
+    <main id="main-content" class="p-7 overflow-y-auto min-h-screen">
+        <div class="flex items-center gap-3 mb-5">
+            <button id="hamburger-btn" class="text-white text-2xl focus:outline-none" onclick="toggleSidebar()">
+                <i class="fas fa-bars"></i>
+            </button>
+            <h2 class="text-white text-xl font-bold">Admin Panel</h2>
+        </div>
+        <div id="content-area"></div>
+    </main>
+</div>
+
+<script>
+    // Firebase Config (exactly matching index.html)
+    const firebaseConfig = {
+        apiKey: "AIzaSyBj4unHHnq9mk7d8Fhv1ADtWUMl2mcJ9b0",
+        authDomain: "freelancer-3fb41.firebaseapp.com",
+        databaseURL: "https://freelancer-3fb41-default-rtdb.firebaseio.com",
+        projectId: "freelancer-3fb41",
+        storageBucket: "freelancer-3fb41.firebasestorage.app",
+        messagingSenderId: "548408773483",
+        appId: "1:548408773483:web:445e9da26b8bdcdb769a2e"
+    };
+    
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // Global Variables
+    let settings = {};
+    let allUsers = [];
+    let allTasks = [];
+    let allSubmissions = [];
+
+    // Utility Functions
+    window.toggleSidebar = () => {
+        document.getElementById('sidebar').classList.toggle('open');
+        document.getElementById('sidebar-overlay').classList.toggle('active');
+    };
+
+    // Admin Code Check
+    function checkAdminCode() {
+        const code = document.getElementById('admin-code').value.trim();
+        if(!code) return Swal.fire('Error', 'Enter code', 'error');
+        
+        db.ref('settings').once('value', snap => {
+            const set = snap.val() || {};
+            const validCode = set.adminCode || 'Prince420';
+            if(code === validCode) {
+                document.getElementById('code-screen').classList.add('hidden');
+                document.getElementById('loader').style.display = 'none';
+                document.getElementById('admin-main').classList.remove('hidden');
+                listenSettings();
+                loadPage('dashboard');
+            } else {
+                Swal.fire('Access denied', 'Wrong code', 'error');
+            }
+        });
+    }
+
+    window.adminLogout = () => {
+        document.getElementById('admin-main').classList.add('hidden');
+        document.getElementById('code-screen').classList.remove('hidden');
+        document.getElementById('admin-code').value = '';
+        document.getElementById('sidebar').classList.remove('open');
+        document.getElementById('sidebar-overlay').classList.remove('active');
+    };
+
+    function listenSettings() {
+        db.ref('settings').on('value', s => { if(s.exists()) settings = s.val(); });
+    }
+
+    // Page Loader
+    window.loadPage = (page) => {
+        document.getElementById('sidebar').classList.remove('open');
+        document.getElementById('sidebar-overlay').classList.remove('active');
+        
+        document.querySelectorAll('.sidebar-link').forEach(l => l.classList.remove('active'));
+        document.getElementById('nav-'+page)?.classList.add('active');
+        
+        document.getElementById('content-area').innerHTML = `<div class="flex justify-center py-20"><i class="fas fa-spinner fa-spin text-3xl text-blue-500"></i></div>`;
+        
+        if(page === 'dashboard') renderDashboard();
+        else if(page === 'users') renderUsers();
+        else if(page === 'tasks') renderTasks();
+        else if(page === 'submissions') renderSubmissions();
+        else if(page === 'accounts') renderReceivedAccounts(); // NEW: Render accounts page
+        else if(page === 'withdrawals') renderWithdrawals();
+        else if(page === 'deposits') renderDeposits();
+        else if(page === 'giftcodes') renderGiftCodes();
+        else if(page === 'settings') renderSettings();
+    };
+
+    // DASHBOARD
+    function renderDashboard() {
+        Promise.all([
+            db.ref('users').once('value'),
+            db.ref('withdraws').once('value'),
+            db.ref('submissions').once('value'),
+            db.ref('deposits').once('value'),
+            db.ref('tasks').once('value')
+        ]).then(([usersSnap, wdSnap, subSnap, depSnap, tasksSnap]) => {
+            const users = usersSnap.val() || {};
+            const userCount = Object.keys(users).length;
+            const activeCount = Object.values(users).filter(u => u.active === true).length;
+            const inactiveCount = Object.values(users).filter(u => u.active === false).length;
+            const pendingCount = Object.values(users).filter(u => u.active === undefined || u.active === null).length;
+            
+            let pendingWd = 0;
+            const wdData = wdSnap.val() || {};
+            Object.values(wdData).forEach(item => {
+                if (item && (item.status === 'pending' || item.status === undefined)) pendingWd++;
+            });
+            
+            let pendingSub = 0;
+            const subData = subSnap.val() || {};
+            Object.values(subData).forEach(item => {
+                if (item && (item.status === 'pending' || item.status === undefined)) pendingSub++;
+            });
+            
+            let totalDeposits = 0;
+            Object.values(depSnap.val() || {}).forEach(item => {
+                if (item && item.amount) totalDeposits += item.amount;
+            });
+            
+            const tasks = tasksSnap.val() || {};
+            const taskCount = Object.keys(tasks).length;
+
+            document.getElementById('content-area').innerHTML = `
+            <h1 class="text-3xl font-bold text-white mb-7">📊 Dashboard</h1>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-10">
+                <div class="stat-card">
+                    <p class="text-slate-400 text-xs">TOTAL USERS</p>
+                    <h3 class="text-3xl font-bold text-white">${userCount}</h3>
+                    <div class="flex gap-3 mt-2">
+                        <span class="text-green-400 text-sm">${activeCount} active</span>
+                        <span class="text-red-400 text-sm">${inactiveCount} inactive</span>
+                        <span class="text-yellow-400 text-sm">${pendingCount} pending</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <p class="text-slate-400 text-xs">TOTAL TASKS</p>
+                    <h3 class="text-3xl font-bold text-blue-400">${taskCount}</h3>
+                    <button onclick="loadPage('tasks')" class="mt-2 text-blue-400 text-sm hover:underline">Manage Tasks →</button>
+                </div>
+                <div class="stat-card">
+                    <p class="text-slate-400 text-xs">PENDING SUBMISSIONS</p>
+                    <h3 class="text-3xl font-bold text-orange-400">${pendingSub}</h3>
+                    <button onclick="loadPage('submissions')" class="mt-2 text-blue-400 text-sm hover:underline">View all →</button>
+                </div>
+                <div class="stat-card">
+                    <p class="text-slate-400 text-xs">PENDING WITHDRAWALS</p>
+                    <h3 class="text-3xl font-bold text-yellow-400">${pendingWd}</h3>
+                    <button onclick="loadPage('withdrawals')" class="mt-2 text-blue-400 text-sm hover:underline">View all →</button>
+                </div>
+                <div class="stat-card">
+                    <p class="text-slate-400 text-xs">TOTAL DEPOSITS</p>
+                    <h3 class="text-3xl font-bold text-blue-400">৳${totalDeposits}</h3>
+                </div>
+            </div>`;
+        });
+    }
+
+    // RECEIVED ACCOUNTS PAGE - Shows Gmail, Facebook, Instagram submissions
+    function renderReceivedAccounts() {
+        Promise.all([
+            db.ref('submissions').once('value'),
+            db.ref('users').once('value')
+        ]).then(([subSnap, userSnap]) => {
+            const submissions = [];
+            subSnap.forEach(child => {
+                const sub = child.val();
+                // Only include gmail, facebook, instagram submissions
+                if (sub && (sub.type === 'gmail' || sub.type === 'facebook' || sub.type === 'instagram')) {
+                    submissions.push({ id: child.key, ...sub });
+                }
+            });
+            
+            const users = userSnap.val() || {};
+            submissions.sort((a, b) => (b.time || 0) - (a.time || 0));
+            
+            let html = `
+            <h1 class="text-3xl font-bold text-white mb-5">📨 Received Accounts (${submissions.length})</h1>
+            
+            <div class="mb-4 flex gap-2">
+                <button onclick="filterAccounts('all')" class="filter-btn all active" id="filter-all">All</button>
+                <button onclick="filterAccounts('gmail')" class="filter-btn" id="filter-gmail">Gmail</button>
+                <button onclick="filterAccounts('facebook')" class="filter-btn" id="filter-facebook">Facebook</button>
+                <button onclick="filterAccounts('instagram')" class="filter-btn" id="filter-instagram">Instagram</button>
+            </div>
+            
+            <div class="mb-4">
+                <input type="text" id="accountSearch" class="search-box" placeholder="Search by email or username..." onkeyup="searchAccounts()">
+            </div>
+            
+            <div id="accountsContainer">`;
+            
+            if (submissions.length === 0) {
+                html += '<div class="admin-card p-8 text-center">No accounts received yet</div>';
+            } else {
+                submissions.forEach(sub => {
+                    const user = users[sub.userId] || {};
+                    
+                    html += `
+                    <div class="admin-card p-4 mb-3 account-item" data-type="${sub.type}" data-search="${(user.email || '').toLowerCase()} ${(sub.email || '').toLowerCase()} ${(sub.uid || '').toLowerCase()}">
+                        <div class="flex justify-between">
+                            <div>
+                                <span class="text-xs text-slate-400">${new Date(sub.time).toLocaleString()}</span>
+                                <span class="ml-2 px-2 py-0.5 rounded text-xs bg-blue-900 text-blue-300">${sub.type}</span>
+                                <span class="ml-2 px-2 py-0.5 rounded text-xs ${sub.status === 'approved' ? 'bg-green-900 text-green-300' : 'bg-yellow-900 text-yellow-300'}">${sub.status || 'pending'}</span>
+                            </div>
+                        </div>
+                        
+                        <p class="text-sm mt-2"><span class="text-slate-400">User:</span> ${user.email || 'Unknown'} (${user.name || 'Unknown'})</p>
+                        <p class="text-xs text-slate-500">User ID: ${sub.userId}</p>
+                        
+                        ${sub.type === 'gmail' ? `
+                            <div class="mt-2 p-2 bg-slate-800 rounded flex items-center justify-between">
+                                <span class="font-mono text-blue-400" id="gmail-${sub.id}">${sub.email || 'N/A'}</span>
+                                <button onclick="copyText('gmail-${sub.id}')" class="text-xs bg-slate-700 px-2 py-1 rounded hover:bg-slate-600">Copy</button>
+                            </div>
+                        ` : `
+                            <div class="mt-2 p-2 bg-slate-800 rounded">
+                                <div class="flex justify-between items-center mb-1">
+                                    <span class="text-slate-400 text-xs">Username/UID:</span>
+                                    <span class="font-mono text-yellow-400" id="uid-${sub.id}">${sub.uid || sub.email || 'N/A'}</span>
+                                    <button onclick="copyText('uid-${sub.id}')" class="text-xs bg-slate-700 px-2 py-1 rounded hover:bg-slate-600">Copy</button>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-slate-400 text-xs">Password:</span>
+                                    <span class="font-mono text-green-400" id="pass-${sub.id}">${sub.pass || 'N/A'}</span>
+                                    <button onclick="copyText('pass-${sub.id}')" class="text-xs bg-slate-700 px-2 py-1 rounded hover:bg-slate-600">Copy</button>
+                                </div>
+                                ${sub.extra ? `
+                                <div class="flex justify-between items-center mt-1">
+                                    <span class="text-slate-400 text-xs">Extra:</span>
+                                    <span class="font-mono text-purple-400" id="extra-${sub.id}">${sub.extra}</span>
+                                    <button onclick="copyText('extra-${sub.id}')" class="text-xs bg-slate-700 px-2 py-1 rounded hover:bg-slate-600">Copy</button>
+                                </div>` : ''}
+                            </div>
+                        `}
+                        
+                        ${sub.status === 'pending' ? `
+                        <div class="flex gap-2 mt-3">
+                            <button onclick="approveAccount('${sub.id}', '${sub.type}', '${sub.userId}')" class="btn-success text-sm px-3 py-1">✓ Approve & Pay</button>
+                            <button onclick="rejectAccount('${sub.id}')" class="btn-danger text-sm px-3 py-1">✗ Reject</button>
+                        </div>` : ''}
+                    </div>`;
+                });
+            }
+            
+            html += '</div>';
+            document.getElementById('content-area').innerHTML = html;
+        });
+    }
+
+    // Filter accounts by type
+    window.filterAccounts = (type) => {
+        document.querySelectorAll('[id^="filter-"]').forEach(btn => {
+            btn.classList.remove('active');
+        });
+        document.getElementById(`filter-${type}`).classList.add('active');
+        
+        document.querySelectorAll('.account-item').forEach(item => {
+            if (type === 'all' || item.dataset.type === type) {
+                item.style.display = '';
+            } else {
+                item.style.display = 'none';
+            }
+        });
+    };
+
+    // Search accounts
+    window.searchAccounts = () => {
+        const search = document.getElementById('accountSearch').value.toLowerCase();
+        document.querySelectorAll('.account-item').forEach(item => {
+            if (item.dataset.search.includes(search)) {
+                item.style.display = '';
+            } else {
+                item.style.display = 'none';
+            }
+        });
+    };
+
+    // Copy text function
+    window.copyText = (elementId) => {
+        const text = document.getElementById(elementId).innerText;
+        navigator.clipboard.writeText(text).then(() => {
+            Swal.fire({
+                icon: 'success',
+                title: 'Copied!',
+                text: 'Copied to clipboard',
+                timer: 1500,
+                showConfirmButton: false
+            });
+        });
+    };
+
+    // Approve account and pay user
+    window.approveAccount = (subId, type, userId) => {
+        Swal.fire({
+            title: 'Approve this account?',
+            text: 'User will receive payment',
+            icon: 'question',
+            showCancelButton: true
+        }).then(r => {
+            if (r.isConfirmed) {
+                // Update submission status
+                db.ref('submissions/' + subId).update({ status: 'approved' }).then(() => {
+                    // Get rate from settings
+                    let rate = 5;
+                    if (type === 'gmail' && settings.jobs?.gmail?.rate) rate = settings.jobs.gmail.rate;
+                    if (type === 'facebook' && settings.jobs?.facebook?.rate) rate = settings.jobs.facebook.rate;
+                    if (type === 'instagram' && settings.jobs?.instagram?.rate) rate = settings.jobs.instagram.rate;
+                    
+                    // Add to user balance
+                    db.ref('users/' + userId).transaction(user => {
+                        if (user) {
+                            user.balance = (user.balance || 0) + rate;
+                        }
+                        return user;
+                    }).then(() => {
+                        Swal.fire('Success', `Account approved! User paid ৳${rate}`, 'success');
+                        renderReceivedAccounts();
+                    });
+                });
+            }
+        });
+    };
+
+    // Reject account
+    window.rejectAccount = (subId) => {
+        Swal.fire({
+            title: 'Reject this account?',
+            icon: 'warning',
+            showCancelButton: true
+        }).then(r => {
+            if (r.isConfirmed) {
+                db.ref('submissions/' + subId).update({ status: 'rejected' }).then(() => {
+                    Swal.fire('Rejected', 'Account rejected', 'success');
+                    renderReceivedAccounts();
+                });
+            }
+        });
+    };
+
+    // TASKS MANAGEMENT - Add, Edit, Delete Tasks
+    function renderTasks() {
+        db.ref('tasks').once('value', snap => {
+            const tasks = snap.val() || {};
+            allTasks = Object.entries(tasks).map(([id, task]) => ({ id, ...task }));
+            
+            let html = `
+            <h1 class="text-3xl font-bold text-white mb-5">📋 Tasks Management</h1>
+            
+            <button onclick="showAddTaskModal()" class="btn-primary mb-6">
+                <i class="fas fa-plus mr-2"></i>Add New Task
+            </button>
+            
+            <div class="grid gap-4">`;
+            
+            if (allTasks.length === 0) {
+                html += '<div class="admin-card p-8 text-center text-slate-400">No tasks found. Click "Add New Task" to create one.</div>';
+            } else {
+                allTasks.forEach(task => {
+                    html += `
+                    <div class="task-card">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <h3 class="text-xl font-bold text-white mb-2">${task.title || 'Untitled'}</h3>
+                                <p class="text-slate-300 mb-3">${task.description || 'No description'}</p>
+                                <div class="flex gap-4 text-sm">
+                                    <span class="text-blue-400"><i class="fas fa-link mr-1"></i> ${task.link || 'No link'}</span>
+                                    <span class="text-green-400"><i class="fas fa-taka mr-1"></i> ${task.reward || 0} ৳</span>
+                                    <span class="text-yellow-400"><i class="fas fa-clock mr-1"></i> ${task.duration || 'No limit'}</span>
+                                </div>
+                            </div>
+                            <div class="flex gap-2 ml-4">
+                                <button onclick="editTask('${task.id}')" class="btn-info text-sm">
+                                    <i class="fas fa-edit"></i> Edit
+                                </button>
+                                <button onclick="deleteTask('${task.id}')" class="btn-danger text-sm">
+                                    <i class="fas fa-trash"></i> Delete
+                                </button>
+                                <button onclick="viewTaskSubmissions('${task.id}')" class="btn-primary text-sm">
+                                    <i class="fas fa-eye"></i> Submissions
+                                </button>
+                            </div>
+                        </div>
+                    </div>`;
+                });
+            }
+            
+            html += '</div>';
+            document.getElementById('content-area').innerHTML = html;
+        });
+    }
+
+    // Show Add Task Modal
+    window.showAddTaskModal = () => {
+        Swal.fire({
+            title: 'Add New Task',
+            html: `
+                <input id="taskTitle" class="input-dark mb-2" placeholder="Task Title">
+                <textarea id="taskDescription" class="input-dark mb-2" placeholder="Task Description" rows="3"></textarea>
+                <input id="taskLink" class="input-dark mb-2" placeholder="Task Link (URL)">
+                <input id="taskReward" type="number" class="input-dark mb-2" placeholder="Reward Amount (৳)">
+                <input id="taskDuration" class="input-dark mb-2" placeholder="Duration (e.g., 24 hours)">
+                <select id="taskStatus" class="input-dark mb-2">
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                </select>
+            `,
+            showCancelButton: true,
+            confirmButtonText: 'Add Task',
+            preConfirm: () => {
+                const title = document.getElementById('taskTitle').value.trim();
+                if (!title) {
+                    Swal.showValidationMessage('Task title is required');
+                    return false;
+                }
+                
+                const newTask = {
+                    title: title,
+                    description: document.getElementById('taskDescription').value.trim(),
+                    link: document.getElementById('taskLink').value.trim(),
+                    reward: parseFloat(document.getElementById('taskReward').value) || 0,
+                    duration: document.getElementById('taskDuration').value.trim() || 'No limit',
+                    status: document.getElementById('taskStatus').value,
+                    createdAt: Date.now()
+                };
+                
+                return db.ref('tasks').push(newTask);
+            }
+        }).then(() => {
+            Swal.fire('Success', 'Task added successfully', 'success');
+            renderTasks();
+        });
+    };
+
+    // Edit Task
+    window.editTask = (taskId) => {
+        const task = allTasks.find(t => t.id === taskId);
+        if (!task) return;
+        
+        Swal.fire({
+            title: 'Edit Task',
+            html: `
+                <input id="taskTitle" class="input-dark mb-2" placeholder="Task Title" value="${task.title || ''}">
+                <textarea id="taskDescription" class="input-dark mb-2" placeholder="Task Description" rows="3">${task.description || ''}</textarea>
+                <input id="taskLink" class="input-dark mb-2" placeholder="Task Link (URL)" value="${task.link || ''}">
+                <input id="taskReward" type="number" class="input-dark mb-2" placeholder="Reward Amount (৳)" value="${task.reward || 0}">
+                <input id="taskDuration" class="input-dark mb-2" placeholder="Duration (e.g., 24 hours)" value="${task.duration || ''}">
+                <select id="taskStatus" class="input-dark mb-2">
+                    <option value="active" ${task.status === 'active' ? 'selected' : ''}>Active</option>
+                    <option value="inactive" ${task.status === 'inactive' ? 'selected' : ''}>Inactive</option>
+                </select>
+            `,
+            showCancelButton: true,
+            confirmButtonText: 'Update Task',
+            preConfirm: () => {
+                const updates = {
+                    title: document.getElementById('taskTitle').value.trim(),
+                    description: document.getElementById('taskDescription').value.trim(),
+                    link: document.getElementById('taskLink').value.trim(),
+                    reward: parseFloat(document.getElementById('taskReward').value) || 0,
+                    duration: document.getElementById('taskDuration').value.trim() || 'No limit',
+                    status: document.getElementById('taskStatus').value,
+                    updatedAt: Date.now()
+                };
+                
+                return db.ref('tasks/' + taskId).update(updates);
+            }
+        }).then(() => {
+            Swal.fire('Success', 'Task updated successfully', 'success');
+            renderTasks();
+        });
+    };
+
+    // Delete Task
+    window.deleteTask = (taskId) => {
+        Swal.fire({
+            title: 'Delete Task?',
+            text: 'This will also delete all submissions for this task!',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#b91c1c',
+            confirmButtonText: 'Delete'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                db.ref('tasks/' + taskId).remove()
+                .then(() => {
+                    // Also delete submissions for this task
+                    return db.ref('submissions').once('value');
+                })
+                .then((snap) => {
+                    const submissions = snap.val() || {};
+                    const promises = [];
+                    Object.entries(submissions).forEach(([id, sub]) => {
+                        if (sub.taskId === taskId) {
+                            promises.push(db.ref('submissions/' + id).remove());
+                        }
+                    });
+                    return Promise.all(promises);
+                })
+                .then(() => {
+                    Swal.fire('Deleted', 'Task and its submissions removed', 'success');
+                    renderTasks();
+                });
+            }
+        });
+    };
+
+    // View Task Submissions
+    window.viewTaskSubmissions = (taskId) => {
+        const task = allTasks.find(t => t.id === taskId);
+        db.ref('submissions').once('value', snap => {
+            const submissions = [];
+            snap.forEach(child => {
+                const sub = child.val();
+                if (sub.taskId === taskId) {
+                    submissions.push({ id: child.key, ...sub });
+                }
+            });
+            
+            // Get user emails
+            db.ref('users').once('value', userSnap => {
+                const users = userSnap.val() || {};
+                
+                let html = `
+                <h2 class="text-2xl font-bold text-white mb-4">Submissions for: ${task?.title || 'Task'}</h2>
+                <input type="text" id="submissionSearch" class="search-box mb-4" placeholder="Search by email... (e.g., @gmail.com)" onkeyup="searchSubmissions()">
+                <div id="submissionsList" class="space-y-3">`;
+                
+                if (submissions.length === 0) {
+                    html += '<div class="text-slate-400 text-center py-4">No submissions yet</div>';
+                } else {
+                    submissions.forEach(sub => {
+                        const user = users[sub.userId] || {};
+                        const email = user.email || 'Unknown';
+                        const statusClass = sub.status === 'approved' ? 'badge-approved' : 
+                                          (sub.status === 'rejected' ? 'badge-rejected' : 'badge-pending');
+                        
+                        html += `
+                        <div class="request-card" data-email="${email.toLowerCase()}">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-sm text-slate-400">${new Date(sub.time).toLocaleString()}</p>
+                                    <p class="font-medium text-white">Email: ${email}</p>
+                                    <p class="text-sm text-slate-300">Proof: ${sub.proof || 'N/A'}</p>
+                                    <p class="text-xs text-slate-400">User ID: ${sub.userId}</p>
+                                </div>
+                                <div>
+                                    <span class="${statusClass}">${sub.status || 'pending'}</span>
+                                </div>
+                            </div>
+                            ${sub.status === 'pending' ? `
+                            <div class="flex gap-2 mt-3">
+                                <button onclick="updateSubmissionStatus('${sub.id}', 'approved')" class="btn-success text-sm">Approve</button>
+                                <button onclick="updateSubmissionStatus('${sub.id}', 'rejected')" class="btn-danger text-sm">Reject</button>
+                            </div>` : ''}
+                        </div>`;
+                    });
+                }
+                
+                html += '</div>';
+                
+                Swal.fire({
+                    title: 'Task Submissions',
+                    html: html,
+                    width: '800px',
+                    showConfirmButton: false,
+                    showCloseButton: true
+                });
+            });
+        });
+    };
+
+    // Search submissions by email
+    window.searchSubmissions = () => {
+        const searchTerm = document.getElementById('submissionSearch').value.toLowerCase();
+        const submissions = document.querySelectorAll('[data-email]');
+        
+        submissions.forEach(sub => {
+            const email = sub.getAttribute('data-email') || '';
+            if (email.includes(searchTerm)) {
+                sub.style.display = '';
+            } else {
+                sub.style.display = 'none';
+            }
+        });
+    };
+
+    // SUBMISSIONS PAGE with Search
+    function renderSubmissions() {
+        Promise.all([
+            db.ref('submissions').once('value'),
+            db.ref('users').once('value'),
+            db.ref('tasks').once('value')
+        ]).then(([subSnap, userSnap, taskSnap]) => {
+            const submissions = [];
+            subSnap.forEach(child => {
+                submissions.push({ id: child.key, ...child.val() });
+            });
+            
+            const users = userSnap.val() || {};
+            const tasks = taskSnap.val() || {};
+            
+            submissions.sort((a, b) => (b.time || 0) - (a.time || 0));
+            
+            let html = `
+            <h1 class="text-3xl font-bold text-white mb-5">📋 All Submissions (${submissions.length})</h1>
+            
+            <div class="mb-6">
+                <div class="relative">
+                    <i class="fas fa-search absolute left-4 top-1/2 transform -translate-y-1/2 text-slate-500"></i>
+                    <input 
+                        type="text" 
+                        id="submissionSearch" 
+                        class="search-box pl-12" 
+                        placeholder="Search by email... (e.g., @gmail.com or user@email.com)"
+                        onkeyup="filterSubmissions()"
+                    >
+                </div>
+            </div>
+            
+            <div class="grid gap-4" id="submissionsContainer">`;
+            
+            if (submissions.length === 0) {
+                html += '<div class="admin-card p-8 text-center text-slate-400">No submissions found</div>';
+            } else {
+                submissions.forEach(sub => {
+                    const user = users[sub.userId] || {};
+                    const task = tasks[sub.taskId] || {};
+                    const email = user.email || 'Unknown';
+                    const taskTitle = task.title || 'Unknown Task';
+                    const statusClass = sub.status === 'approved' ? 'badge-approved' : 
+                                      (sub.status === 'rejected' ? 'badge-rejected' : 'badge-pending');
+                    
+                    html += `
+                    <div class="request-card submission-item" data-email="${email.toLowerCase()}">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <div class="flex justify-between">
+                                    <span class="text-xs text-slate-400">${sub.time ? new Date(sub.time).toLocaleString() : 'Unknown time'}</span>
+                                    <span class="${statusClass}">${sub.status || 'pending'}</span>
+                                </div>
+                                <h3 class="font-bold text-white text-lg mt-2">${taskTitle}</h3>
+                                <p class="text-sm text-slate-300 mt-1">User: ${email}</p>
+                                <p class="text-sm text-slate-300">Proof: ${sub.proof || 'N/A'}</p>
+                                <p class="text-xs text-slate-400 mt-1">User ID: ${sub.userId}</p>
+                            </div>
+                        </div>
+                        ${sub.status === 'pending' ? `
+                        <div class="flex gap-2 mt-4">
+                            <button onclick="updateSubmissionStatus('${sub.id}', 'approved')" class="btn-success text-sm">✓ Approve</button>
+                            <button onclick="updateSubmissionStatus('${sub.id}', 'rejected')" class="btn-danger text-sm">✗ Reject</button>
+                        </div>` : ''}
+                    </div>`;
+                });
+            }
+            
+            html += '</div>';
+            document.getElementById('content-area').innerHTML = html;
+        });
+    }
+
+    // Filter submissions by email
+    window.filterSubmissions = () => {
+        const searchTerm = document.getElementById('submissionSearch').value.toLowerCase();
+        const submissions = document.querySelectorAll('.submission-item');
+        
+        submissions.forEach(sub => {
+            const email = sub.getAttribute('data-email') || '';
+            if (email.includes(searchTerm)) {
+                sub.style.display = '';
+            } else {
+                sub.style.display = 'none';
+            }
+        });
+    };
+
+    // Update Submission Status
+    window.updateSubmissionStatus = (id, status) => {
+        Swal.fire({
+            title: `${status} this submission?`,
+            icon: 'question',
+            showCancelButton: true
+        }).then(r => {
+            if(r.isConfirmed) {
+                db.ref('submissions/' + id).update({ status: status })
+                .then(() => {
+                    Swal.fire('Success', 'Status updated', 'success');
+                    renderSubmissions();
+                });
+            }
+        });
+    };
+
+    // USERS PAGE (kept as before)
+    function renderUsers() {
+        db.ref('users').once('value', snap => {
+            let users = [];
+            snap.forEach(child => {
+                users.push({ 
+                    uid: child.key, 
+                    ...child.val() 
+                });
+            });
+            allUsers = users;
+
+            document.getElementById('content-area').innerHTML = `
+            <h1 class="text-3xl font-bold text-white mb-5">👥 Users Management (${users.length})</h1>
+            
+            <div class="mb-6">
+                <div class="relative">
+                    <i class="fas fa-search absolute left-4 top-1/2 transform -translate-y-1/2 text-slate-500"></i>
+                    <input 
+                        type="text" 
+                        id="userSearch" 
+                        class="search-box pl-12" 
+                        placeholder="Search by Email, Name, or UID..."
+                        onkeyup="searchUsers()"
+                    >
+                </div>
+            </div>
+            
+            <div class="admin-card p-6">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="table-header">
+                            <tr>
+                                <th class="p-3 text-left">User</th>
+                                <th class="p-3 text-left">Email</th>
+                                <th class="p-3 text-left">Balance</th>
+                                <th class="p-3 text-left">Status</th>
+                                <th class="p-3 text-left">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="users-table-body">
+                            ${generateUserRows(users)}
+                        </tbody>
+                    </table>
+                </div>
+            </div>`;
+        });
+    }
+
+    function generateUserRows(users) {
+        let html = '';
+        users.forEach(user => {
+            let statusValue = '';
+            if (user.active === true) statusValue = 'active';
+            else if (user.active === false) statusValue = 'inactive';
+            else statusValue = 'pending';
+            
+            const totalBalance = (user.balance || 0) + (user.bonusBalance || 0) + 
+                               (user.refBalance || 0) + (user.salaryBalance || 0) + 
+                               (user.premiumBalance || 0);
+            
+            html += `
+            <tr class="table-row" data-email="${(user.email || '').toLowerCase()}" 
+                data-name="${(user.name || '').toLowerCase()}" 
+                data-uid="${user.uid.toLowerCase()}"
+                data-status="${statusValue}">
+                <td class="p-3">
+                    <div class="font-medium text-white">${user.name || 'No Name'}</div>
+                    <div class="text-xs text-slate-400">${user.uid.substring(0,8)}...</div>
+                </td>
+                <td class="p-3 text-slate-300">${user.email || 'N/A'}</td>
+                <td class="p-3">
+                    <div class="font-bold text-green-400">৳${totalBalance}</div>
+                    <div class="text-xs text-slate-400">M:${user.balance||0} B:${user.bonusBalance||0}</div>
+                </td>
+                <td class="p-3">
+                    <div class="status-toggle">
+                        <button onclick="updateUserStatus('${user.uid}', 'pending')" 
+                            class="${statusValue === 'pending' ? 'pending-option' : ''}">Pending</button>
+                        <button onclick="updateUserStatus('${user.uid}', 'active')" 
+                            class="${statusValue === 'active' ? 'active-option' : ''}">Active</button>
+                        <button onclick="updateUserStatus('${user.uid}', 'inactive')" 
+                            class="${statusValue === 'inactive' ? 'inactive-option' : ''}">Inactive</button>
+                    </div>
+                </td>
+                <td class="p-3">
+                    <button onclick="editUser('${user.uid}')" class="text-blue-400 hover:text-blue-300 mr-2" title="Edit Balance">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button onclick="viewUserDetails('${user.uid}')" class="text-green-400 hover:text-green-300" title="View Details">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                </td>
+            </tr>`;
+        });
+        return html;
+    }
+
+    window.searchUsers = () => {
+        const searchTerm = document.getElementById('userSearch').value.toLowerCase().trim();
+        const rows = document.querySelectorAll('#users-table-body tr');
+        
+        rows.forEach(row => {
+            const email = row.getAttribute('data-email') || '';
+            const name = row.getAttribute('data-name') || '';
+            const uid = row.getAttribute('data-uid') || '';
+            
+            if (email.includes(searchTerm) || name.includes(searchTerm) || uid.includes(searchTerm)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    };
+
+    window.updateUserStatus = (uid, status) => {
+        let newStatus;
+        let statusText = '';
+        
+        if (status === 'active') {
+            newStatus = true;
+            statusText = 'ACTIVE';
+        } else if (status === 'inactive') {
+            newStatus = false;
+            statusText = 'INACTIVE';
+        } else {
+            newStatus = null;
+            statusText = 'PENDING';
+        }
+        
+        Swal.fire({
+            title: `Set user as ${statusText}?`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Yes'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                db.ref('users/' + uid).update({ active: newStatus })
+                .then(() => {
+                    Swal.fire('Success', `User status changed to ${statusText}`, 'success');
+                    renderUsers();
+                });
+            }
+        });
+    };
+
+    window.editUser = (uid) => {
+        const user = allUsers.find(u => u.uid === uid);
+        if(!user) return;
+        
+        Swal.fire({
+            title: 'Edit Balance - ' + (user.name || 'User'),
+            html: `
+                <input id="balance" class="input-dark mb-2" placeholder="Main Balance" value="${user.balance || 0}">
+                <input id="bonus" class="input-dark mb-2" placeholder="Bonus Balance" value="${user.bonusBalance || 0}">
+                <input id="ref" class="input-dark mb-2" placeholder="Referral Balance" value="${user.refBalance || 0}">
+                <input id="salary" class="input-dark mb-2" placeholder="Salary Balance" value="${user.salaryBalance || 0}">
+                <input id="premium" class="input-dark" placeholder="Premium Balance" value="${user.premiumBalance || 0}">
+            `,
+            showCancelButton: true,
+            confirmButtonText: 'Update',
+            preConfirm: () => {
+                const updates = {
+                    balance: parseFloat(document.getElementById('balance').value) || 0,
+                    bonusBalance: parseFloat(document.getElementById('bonus').value) || 0,
+                    refBalance: parseFloat(document.getElementById('ref').value) || 0,
+                    salaryBalance: parseFloat(document.getElementById('salary').value) || 0,
+                    premiumBalance: parseFloat(document.getElementById('premium').value) || 0
+                };
+                return db.ref('users/' + uid).update(updates);
+            }
+        }).then(() => {
+            Swal.fire('Success', 'Balance updated', 'success');
+            renderUsers();
+        });
+    };
+
+    window.viewUserDetails = (uid) => {
+        const user = allUsers.find(u => u.uid === uid);
+        if (!user) return;
+        
+        Swal.fire({
+            title: user.name || 'User Details',
+            html: `
+                <div class="text-left text-white">
+                    <p><strong>UID:</strong> ${user.uid}</p>
+                    <p><strong>Email:</strong> ${user.email || 'N/A'}</p>
+                    <p><strong>Status:</strong> ${user.active === true ? 'Active' : (user.active === false ? 'Inactive' : 'Pending')}</p>
+                    <p><strong>Main Balance:</strong> ৳${user.balance || 0}</p>
+                    <p><strong>Bonus Balance:</strong> ৳${user.bonusBalance || 0}</p>
+                    <p><strong>Referral Balance:</strong> ৳${user.refBalance || 0}</p>
+                    <p><strong>Salary Balance:</strong> ৳${user.salaryBalance || 0}</p>
+                    <p><strong>Premium Balance:</strong> ৳${user.premiumBalance || 0}</p>
+                </div>
+            `,
+            confirmButtonText: 'Close'
+        });
+    };
+
+    // WITHDRAWALS, DEPOSITS, GIFTCODES, SETTINGS functions (keep as before)
+    function renderWithdrawals() {
+        db.ref('withdraws').once('value', snap => {
+            let withdrawals = [];
+            snap.forEach(child => {
+                withdrawals.push({ id: child.key, ...child.val() });
+            });
+            withdrawals.sort((a, b) => (b.time || 0) - (a.time || 0));
+            
+            let html = `
+            <h1 class="text-3xl font-bold text-white mb-5">💰 Withdrawals (${withdrawals.length})</h1>
+            <div class="grid gap-4">`;
+            
+            if (withdrawals.length === 0) {
+                html += '<div class="admin-card p-8 text-center text-slate-400">No withdrawals found</div>';
+            } else {
+                withdrawals.forEach(w => {
+                    const statusClass = w.status === 'approved' ? 'badge-approved' : 
+                                      (w.status === 'rejected' ? 'badge-rejected' : 'badge-pending');
+                    
+                    html += `
+                    <div class="request-card">
+                        <div class="flex justify-between items-start mb-3">
+                            <div>
+                                <span class="text-xs text-slate-400">${w.time ? new Date(w.time).toLocaleString() : 'Unknown time'}</span>
+                                <h3 class="font-bold text-white text-lg">৳${w.reqAmount || 0}</h3>
+                                <p class="text-sm text-slate-300">User: ${w.userId ? w.userId.substring(0,8) + '...' : 'Unknown'}</p>
+                                <p class="text-sm text-slate-300">Method: ${w.method || 'N/A'} | Wallet: ${w.wallet || 'N/A'}</p>
+                            </div>
+                            <span class="${statusClass}">${w.status || 'pending'}</span>
+                        </div>
+                        ${w.status === 'pending' ? `
+                        <div class="flex gap-2 mt-3">
+                            <button onclick="updateWithdrawStatus('${w.id}', 'approved')" class="btn-success text-sm">Approve</button>
+                            <button onclick="updateWithdrawStatus('${w.id}', 'rejected')" class="btn-danger text-sm">Reject</button>
+                        </div>` : ''}
+                    </div>`;
+                });
+            }
+            
+            html += '</div>';
+            document.getElementById('content-area').innerHTML = html;
+        });
+    }
+
+    window.updateWithdrawStatus = (id, status) => {
+        Swal.fire({
+            title: `${status} this withdrawal?`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Yes'
+        }).then(r => {
+            if(r.isConfirmed) {
+                db.ref('withdraws/' + id).update({ status: status })
+                .then(() => {
+                    Swal.fire('Success', 'Status updated', 'success');
+                    renderWithdrawals();
+                });
+            }
+        });
+    };
+
+    function renderDeposits() {
+        db.ref('deposits').once('value', snap => {
+            let deposits = [];
+            snap.forEach(child => {
+                deposits.push({ id: child.key, ...child.val() });
+            });
+            deposits.sort((a, b) => (b.time || 0) - (a.time || 0));
+            
+            let html = `
+            <h1 class="text-3xl font-bold text-white mb-5">💳 Deposits (${deposits.length})</h1>
+            <div class="grid gap-4">`;
+            
+            if (deposits.length === 0) {
+                html += '<div class="admin-card p-8 text-center text-slate-400">No deposits found</div>';
+            } else {
+                deposits.forEach(d => {
+                    const statusClass = d.status === 'approved' ? 'badge-approved' : 
+                                      (d.status === 'rejected' ? 'badge-rejected' : 'badge-pending');
+                    
+                    html += `
+                    <div class="request-card">
+                        <div class="flex justify-between items-start mb-3">
+                            <div>
+                                <span class="text-xs text-slate-400">${d.time ? new Date(d.time).toLocaleString() : 'Unknown time'}</span>
+                                <h3 class="font-bold text-white text-lg">৳${d.amount || 0}</h3>
+                                <p class="text-sm text-slate-300">User: ${d.userId ? d.userId.substring(0,8) + '...' : 'Unknown'}</p>
+                                <p class="text-sm text-slate-300">Method: ${d.method || 'N/A'} | Trx: ${d.trx || 'N/A'}</p>
+                            </div>
+                            <span class="${statusClass}">${d.status || 'pending'}</span>
+                        </div>
+                        ${d.status === 'pending' ? `
+                        <div class="flex gap-2 mt-3">
+                            <button onclick="updateDepositStatus('${d.id}', 'approved')" class="btn-success text-sm">Approve</button>
+                            <button onclick="updateDepositStatus('${d.id}', 'rejected')" class="btn-danger text-sm">Reject</button>
+                        </div>` : ''}
+                    </div>`;
+                });
+            }
+            
+            html += '</div>';
+            document.getElementById('content-area').innerHTML = html;
+        });
+    }
+
+    window.updateDepositStatus = (id, status) => {
+        Swal.fire({
+            title: `${status} this deposit?`,
+            icon: 'question',
+            showCancelButton: true
+        }).then(r => {
+            if(r.isConfirmed) {
+                db.ref('deposits/' + id).update({ status: status })
+                .then(() => {
+                    Swal.fire('Success', 'Status updated', 'success');
+                    renderDeposits();
+                });
+            }
+        });
+    };
+
+    function renderGiftCodes() {
+        db.ref('giftCodes').once('value', snap => {
+            const codes = snap.val() || {};
+            
+            let html = `
+            <h1 class="text-3xl font-bold text-white mb-5">🎟️ Gift Codes</h1>
+            <button onclick="createGiftCode()" class="btn-primary mb-6">
+                <i class="fas fa-plus mr-2"></i>Create New Code
+            </button>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">`;
+            
+            for(let code in codes) {
+                const c = codes[code];
+                html += `
+                <div class="admin-card p-4">
+                    <div class="flex justify-between items-center">
+                        <h3 class="font-mono font-bold text-white text-lg">${code}</h3>
+                        <span class="text-xs bg-slate-700 px-2 py-1 rounded">Used: ${c.used || 0}/${c.limit || '∞'}</span>
+                    </div>
+                    <p class="text-sm text-slate-300 mt-1">Reward: ৳${c.reward || 0}</p>
+                    <div class="mt-3">
+                        <button onclick="deleteGiftCode('${code}')" class="text-red-400 text-xs bg-red-950/50 px-3 py-1 rounded-full">Delete</button>
+                    </div>
+                </div>`;
+            }
+            
+            html += '</div>';
+            document.getElementById('content-area').innerHTML = html;
+        });
+    }
+
+    window.createGiftCode = () => {
+        Swal.fire({
+            title: 'Create Gift Code',
+            html: `
+                <input id="code" class="input-dark mb-2" placeholder="Code (e.g., BONUS50)">
+                <input id="reward" type="number" class="input-dark mb-2" placeholder="Reward Amount">
+                <input id="limit" type="number" class="input-dark" placeholder="Max Uses (0 = unlimited)">
+            `,
+            showCancelButton: true,
+            preConfirm: () => {
+                const code = document.getElementById('code').value.trim().toUpperCase();
+                const reward = parseFloat(document.getElementById('reward').value);
+                const limit = parseInt(document.getElementById('limit').value) || 0;
+                
+                if(!code || !reward) {
+                    Swal.showValidationMessage('Code and reward required');
+                    return false;
+                }
+                
+                return db.ref('giftCodes/' + code).set({ 
+                    reward: reward, 
+                    limit: limit, 
+                    used: 0 
+                });
+            }
+        }).then(() => {
+            Swal.fire('Success', 'Gift code created', 'success');
+            renderGiftCodes();
+        });
+    };
+
+    window.deleteGiftCode = (code) => {
+        Swal.fire({
+            title: 'Delete code?',
+            icon: 'warning',
+            showCancelButton: true
+        }).then(r => {
+            if(r.isConfirmed) {
+                db.ref('giftCodes/' + code).remove()
+                .then(() => {
+                    Swal.fire('Deleted', 'Code removed', 'success');
+                    renderGiftCodes();
+                });
+            }
+        });
+    };
+
+    function renderSettings() {
+        db.ref('settings').once('value', s => {
+            const set = s.val() || {};
+            settings = set;
+            
+            document.getElementById('content-area').innerHTML = `
+            <h1 class="text-3xl font-bold text-white mb-5">⚙️ Settings</h1>
+            <div class="admin-card p-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <h3 class="text-white font-bold mb-3">General Settings</h3>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="text-slate-300 text-sm">Admin Code</label>
+                                <input id="set_adminCode" value="${set.adminCode || 'Prince420'}" class="input-dark">
+                            </div>
+                            <div>
+                                <label class="text-slate-300 text-sm">Activation Fee (৳)</label>
+                                <input id="set_actFee" value="${set.actFee || 100}" class="input-dark" type="number">
+                            </div>
+                            <div>
+                                <label class="text-slate-300 text-sm">Referral Bonus (৳)</label>
+                                <input id="set_refBonus" value="${set.refBonus || 30}" class="input-dark" type="number">
+                            </div>
+                            <div>
+                                <label class="text-slate-300 text-sm">Withdraw Charge (%)</label>
+                                <input id="set_wdCharge" value="${set.wdCharge || 10}" class="input-dark" type="number">
+                            </div>
+                            <div>
+                                <label class="text-slate-300 text-sm">bKash Number</label>
+                                <input id="set_bkash" value="${set.bkash || '01XXXXXXXXX'}" class="input-dark">
+                            </div>
+                            <div>
+                                <label class="text-slate-300 text-sm">Nagad Number</label>
+                                <input id="set_nagad" value="${set.nagad || '01XXXXXXXXX'}" class="input-dark">
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-white font-bold mb-3">Job Rates</h3>
+                        <div class="space-y-3">
+                            <div class="flex gap-2 items-center">
+                                <span class="w-24">Gmail</span>
+                                <input id="job_gmail" value="${set.jobs?.gmail?.rate || 5}" class="input-dark" type="number">
+                            </div>
+                            <div class="flex gap-2 items-center">
+                                <span class="w-24">Facebook</span>
+                                <input id="job_fb" value="${set.jobs?.facebook?.rate || 5}" class="input-dark" type="number">
+                            </div>
+                            <div class="flex gap-2 items-center">
+                                <span class="w-24">Instagram</span>
+                                <input id="job_insta" value="${set.jobs?.instagram?.rate || 5}" class="input-dark" type="number">
+                            </div>
+                        </div>
+                        
+                        <h3 class="text-white font-bold mt-5 mb-3">Notice</h3>
+                        <textarea id="set_notice" rows="3" class="input-dark">${set.notice || ''}</textarea>
+                    </div>
+                </div>
+                
+                <button onclick="saveAllSettings()" class="btn-primary w-full mt-6 py-3">SAVE SETTINGS</button>
+            </div>`;
+        });
+    }
+
+    window.saveAllSettings = () => {
+        const updates = {
+            adminCode: document.getElementById('set_adminCode')?.value || 'Prince420',
+            actFee: parseFloat(document.getElementById('set_actFee')?.value) || 100,
+            refBonus: parseFloat(document.getElementById('set_refBonus')?.value) || 30,
+            wdCharge: parseFloat(document.getElementById('set_wdCharge')?.value) || 10,
+            bkash: document.getElementById('set_bkash')?.value || '',
+            nagad: document.getElementById('set_nagad')?.value || '',
+            notice: document.getElementById('set_notice')?.value || '',
+            jobs: {
+                gmail: { rate: parseFloat(document.getElementById('job_gmail')?.value) || 5 },
+                facebook: { rate: parseFloat(document.getElementById('job_fb')?.value) || 5 },
+                instagram: { rate: parseFloat(document.getElementById('job_insta')?.value) || 5 }
+            }
+        };
+
+        db.ref('settings').update(updates).then(() => {
+            Swal.fire('Success', 'Settings saved', 'success');
+            listenSettings();
+        });
+    };
+
+    // Initialize
+    window.onload = () => {
+        document.getElementById('loader').style.display = 'none';
+    };
+</script>
+</body>
+</html>
